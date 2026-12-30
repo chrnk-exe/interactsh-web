@@ -1,41 +1,25 @@
-# Build stage
+# ---- Build stage: static export with .env values baked in ----
 FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
-COPY package.json yarn.lock* package-lock.json* ./
+# NEXT_PUBLIC_* values are inlined into the client bundle at build time.
+# docker-compose passes them as build args (values come from .env).
+ARG NEXT_PUBLIC_HOST=oast.fun
+ARG NEXT_PUBLIC_TOKEN=
+ENV NEXT_PUBLIC_HOST=${NEXT_PUBLIC_HOST}
+ENV NEXT_PUBLIC_TOKEN=${NEXT_PUBLIC_TOKEN}
 
-# Install dependencies
+COPY package.json yarn.lock* package-lock.json* ./
 RUN npm install
 
-# Copy source files
 COPY . .
-
-# Build the application
 RUN npm run build
 
-# Production stage
-FROM node:20-alpine AS runner
+# ---- Runtime stage: nginx serves the static export on port 80 ----
+FROM nginx:alpine
 
-WORKDIR /app
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/out /usr/share/nginx/html
 
-ENV NODE_ENV=production
-
-# Create non-root user
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
-
-# Copy necessary files from builder
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
-
-USER nextjs
-
-EXPOSE 3000
-
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-
-CMD ["node", "server.js"]
+EXPOSE 80

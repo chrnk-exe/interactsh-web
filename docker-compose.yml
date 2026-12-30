@@ -1,0 +1,12 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # Values are taken from .env (docker compose reads it automatically)
+        NEXT_PUBLIC_HOST: ${NEXT_PUBLIC_HOST:-oast.fun}
+        NEXT_PUBLIC_TOKEN: ${NEXT_PUBLIC_TOKEN:-}
+    image: interactsh-web
+    ports:
+      - "80:80"
+    restart: unless-stopped

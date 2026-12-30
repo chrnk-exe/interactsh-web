@@ -17,3 +17,16 @@ yarn-debug.log*
 yarn-error.log*
 .log
 .log/
+
+# Secrets must not enter the build context; NEXT_PUBLIC_* values are
+# passed via build args from docker-compose instead.
+.env
+
+# Local tooling / test scripts — not part of the web client build
+.agent
+AGENTS.md
+interactsh-test.js
+
+# Build artifacts (rebuilt inside the image)
+/.next
+/out
