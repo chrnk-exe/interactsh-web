@@ -28,7 +28,8 @@ const RequestDetailsWrapper = memo((props: RequestDetailsWrapperP) => {
         <Suspense fallback={<IssuesListFallback />}>
           {view === 'request' ||
           selectedInteractionData.protocol === 'smtp' ||
-          selectedInteractionData.protocol === 'ldap' ? (
+          selectedInteractionData.protocol === 'ldap' ||
+          selectedInteractionData.protocol === 'ftp' ? (
             <DetailedRequest
               view={view}
               data={`${selectedInteractionData['raw-request']}`}

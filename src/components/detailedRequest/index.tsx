@@ -41,7 +41,7 @@ const DetailedRequest = memo(({ title, data, view, protocol }: DetailedRequestP)
   }, [data]);
 
   const handleCopy = useCallback(() => {
-    copyDataToClipboard(data);
+    copyDataToClipboard(data).catch(console.error);
   }, [data]);
 
   return (

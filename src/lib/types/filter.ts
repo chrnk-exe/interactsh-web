@@ -8,6 +8,7 @@ export const defaultFilter: Filter = {
   https: true,
   smtp: true,
   ldap: true,
+  ftp: true,
 };
 
 export default Filter;

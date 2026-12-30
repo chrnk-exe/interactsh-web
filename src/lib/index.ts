@@ -12,8 +12,39 @@ import { Tab } from './types/tab';
 
 export { getStoredData, writeStoredData, defaultStoredData };
 
-export const copyDataToClipboard = (data: string): Promise<void> =>
-  navigator.clipboard.writeText(data);
+export const copyDataToClipboard = async (data: string): Promise<void> => {
+  // The Clipboard API is only available in a secure context (HTTPS or localhost).
+  // Over plain HTTP (e.g. http://<host>:3000 in Docker deployments) navigator.clipboard is undefined.
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(data);
+      return;
+    } catch {
+      // fall through to the fallback (e.g. permission denied or document not focused)
+    }
+  }
+
+  if (typeof document === 'undefined') {
+    throw new Error('Clipboard is not available in this environment');
+  }
+
+  // Fallback for non-secure contexts and older browsers.
+  const textarea = document.createElement('textarea');
+  textarea.value = data;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.top = '0';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  try {
+    if (!document.execCommand('copy')) {
+      throw new Error('Failed to copy: execCommand returned false');
+    }
+  } finally {
+    document.body.removeChild(textarea);
+  }
+};
 
 export const generateUrl = (
   correlationId: string,
@@ -40,6 +71,9 @@ interface PolledData {
   error?: string;
   aes_key: string;
   data: string[];
+  // Shared token-bucket interactions (e.g. unattributed FTP logins).
+  // Plain JSON, not encrypted with aes_key.
+  extra?: string[];
 }
 
 export const decryptAESKey = (privateKey: string, aesKey: string): string => {
@@ -83,6 +117,21 @@ export const processData = async (aesKey: string, polledData: PolledData): Promi
       ...JSON.parse(item),
       id: uuidv4(),
     }));
+  }
+
+  // Extra records come as plain JSON (shared bucket has no per-session AES key)
+  const extra = polledData.extra;
+  if (extra && extra.length > 0) {
+    const extraParsed = extra
+      .map((item) => {
+        try {
+          return { ...JSON.parse(item), id: uuidv4() };
+        } catch {
+          return null;
+        }
+      })
+      .filter((item): item is Data => item !== null);
+    parsedData = parsedData.concat(extraParsed);
   }
 
   return parsedData;
